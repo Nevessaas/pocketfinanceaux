@@ -72,6 +72,7 @@ function cacheDOMElements() {
     DOM.balanceDisplay = document.getElementById('balance-display');
     DOM.incomeDisplay = document.getElementById('income-display');
     DOM.expenseDisplay = document.getElementById('expense-display');
+    DOM.investedDisplay = document.getElementById('invested-display');
     DOM.confirmModal = document.getElementById('confirm-modal');
     DOM.confirmModalTitle = document.getElementById('modal-title');
     DOM.confirmModalMessage = document.getElementById('modal-message');
@@ -176,7 +177,7 @@ function validateTransaction(transaction) {
     return (
         transaction &&
         typeof transaction.id === 'string' &&
-        (transaction.type === 'entrada' || transaction.type === 'saida') &&
+        (transaction.type === 'entrada' || transaction.type === 'saida' || transaction.type === 'investimento') &&
         typeof transaction.value === 'number' &&
         !isNaN(transaction.value) &&
         typeof transaction.description === 'string' &&
@@ -222,6 +223,8 @@ function processCommand(input) {
         showTotalIncome();
     } else if (inputLower === 'saidas' || inputLower === 'saídas') {
         showTotalExpenses();
+    } else if (inputLower === 'investido') {
+        showInvested();
     } else if (inputLower === 'exportar') {
         exportData();
     } else if (inputLower === 'importar') {
@@ -247,7 +250,7 @@ function processTransactionInput(input) {
     const match = input.match(regex);
     
     if (!match) {
-        showBotMessage('❌ Não entendi. Use:\n• <strong>+valor descrição</strong> (entrada)\n• <strong>-valor descrição</strong> (saída)\n• <strong>saldo</strong>, <strong>últimos</strong>, <strong>exportar</strong>');
+        showBotMessage('❌ Não entendi. Use:\n• <strong>+valor descrição</strong> (entrada)\n• <strong>-valor descrição</strong> (saída/investimento)\n• <strong>saldo</strong>, <strong>investido</strong>, <strong>exportar</strong>');
         return;
     }
     
@@ -261,17 +264,52 @@ function processTransactionInput(input) {
         return;
     }
     
-    const type = sign === '+' ? 'entrada' : 'saida';
     const desc = description.trim();
     
     // Se não há descrição, pede ao usuário
     if (!desc) {
-        requestAdditionalInfo(type, value);
+        const baseType = sign === '+' ? 'entrada' : 'saida';
+        requestAdditionalInfo(baseType, value);
     } else {
+        // Detecta se é investimento ou tipo normal
+        let type = sign === '+' ? 'entrada' : 'saida';
+        
+        // Verifica se é investimento (só para valores negativos)
+        if (sign === '-' && isInvestment(desc)) {
+            type = 'investimento';
+        }
+        
         // Detecta categoria automaticamente
         const category = detectCategory(desc);
         addTransaction(type, value, desc, category);
     }
+}
+
+/**
+ * Detecta se uma descrição indica investimento (com tolerância a erros)
+ */
+function isInvestment(description) {
+    const descLower = description.toLowerCase().replace(/[^a-z]/g, '');
+    
+    // Palavras-chave de investimento com variações e erros ortográficos
+    const investmentKeywords = [
+        'poupanca', 'poupança', 'poupaça', 'pounpança', 'poupansa',
+        'guardar', 'guardado', 'guarda',
+        'investimento', 'investir', 'investe',
+        'tesouro', 'tesoro', 'tesoiro',
+        'selic',
+        'cdb',
+        'rendafixa', 'renda',
+        'acao', 'ação', 'acoes', 'ações',
+        'bolsa',
+        'fiis', 'fii',
+        'cripto', 'bitcoin', 'btc', 'eth',
+        'reserva',
+        'cofre',
+        'savings'
+    ];
+    
+    return investmentKeywords.some(keyword => descLower.includes(keyword));
 }
 
 /**
@@ -333,12 +371,22 @@ function addTransaction(type, value, description, category) {
     updateIndicators();
     
     // Mensagem de confirmação
-    const typeText = type === 'entrada' ? '✅ Entrada' : '💸 Saída';
-    const sign = type === 'entrada' ? '+' : '-';
+    let typeText, sign;
+    if (type === 'entrada') {
+        typeText = '✅ Entrada';
+        sign = '+';
+    } else if (type === 'investimento') {
+        typeText = '💎 Investimento';
+        sign = '-';
+    } else {
+        typeText = '💸 Saída';
+        sign = '-';
+    }
+    
     const balance = calculateBalance();
     
     showBotMessage(
-        `${typeText} adicionada!\n\n` +
+        `${typeText} ${type === 'investimento' ? 'realizado' : 'adicionada'}!\n\n` +
         `<strong>${sign}${formatCurrency(value)}</strong> — ${description} (${category})\n\n` +
         `💰 Saldo atual: <strong>${formatCurrency(balance)}</strong>`
     );
@@ -371,11 +419,13 @@ function showBalance() {
     const balance = calculateBalance();
     const income = calculateTotalIncome();
     const expenses = calculateTotalExpenses();
+    const invested = calculateTotalInvested();
     
     showBotMessage(
         `💰 <strong>Saldo atual: ${formatCurrency(balance)}</strong>\n\n` +
         `📈 Entradas: ${formatCurrency(income)}\n` +
-        `📉 Saídas: ${formatCurrency(expenses)}`
+        `📉 Saídas: ${formatCurrency(expenses)}\n` +
+        `💎 Investido: ${formatCurrency(invested)}`
     );
 }
 
@@ -406,6 +456,41 @@ function showTotalExpenses() {
 }
 
 /**
+ * Mostra total investido e últimas transações de investimento
+ */
+function showInvested() {
+    const invested = calculateTotalInvested();
+    const investments = appState.transactions.filter(t => t.type === 'investimento');
+    
+    if (investments.length === 0) {
+        showBotMessage('💎 <strong>Total Investido: R$ 0,00</strong>\n\nNenhum investimento registrado ainda.');
+        return;
+    }
+    
+    // Pega últimas 5 transações de investimento (mais recentes primeiro)
+    const recent = [...investments]
+        .sort((a, b) => new Date(b.date) - new Date(a.date))
+        .slice(0, 5);
+    
+    let html = `💎 <strong>Total Investido: ${formatCurrency(invested)}</strong>\n\n`;
+    html += `📊 Últimas transações de investimento:\n\n`;
+    
+    recent.forEach(t => {
+        html += `<div class="transaction-item">`;
+        html += `<strong>-${formatCurrency(t.value)}</strong> — ${escapeHtml(t.description)}<br>`;
+        html += `<small>${formatDate(t.date)} • ${escapeHtml(t.category)}</small>`;
+        html += `<button class="delete-btn" onclick="confirmDelete('${t.id}')">🗑️</button>`;
+        html += `</div>\n`;
+    });
+    
+    if (investments.length > 5) {
+        html += `\n<small>+ ${investments.length - 5} investimento(s) a mais</small>`;
+    }
+    
+    showBotMessage(html);
+}
+
+/**
  * Mostra últimas transações
  */
 function showLastTransactions() {
@@ -422,14 +507,26 @@ function showLastTransactions() {
     let html = '<strong>📋 Últimas Transações</strong><br><br>';
     
     recent.forEach(t => {
-        const sign = t.type === 'entrada' ? '+' : '-';
-        const typeClass = t.type === 'entrada' ? 'income' : 'expense';
+        let sign, typeClass, icon;
+        if (t.type === 'entrada') {
+            sign = '+';
+            typeClass = 'income';
+            icon = '✅';
+        } else if (t.type === 'investimento') {
+            sign = '-';
+            typeClass = 'invested';
+            icon = '💎';
+        } else {
+            sign = '-';
+            typeClass = 'expense';
+            icon = '💸';
+        }
         const date = formatDate(t.date);
         
         html += `
             <div class="transaction-item ${typeClass}">
                 <div class="transaction-info">
-                    <div class="transaction-value ${typeClass}">${sign}${formatCurrency(t.value)}</div>
+                    <div class="transaction-value ${typeClass}">${icon} ${sign}${formatCurrency(t.value)}</div>
                     <div class="transaction-desc">${t.description} • ${t.category}</div>
                     <div class="transaction-date">${date}</div>
                 </div>
@@ -448,13 +545,15 @@ function showHelp() {
     showBotMessage(
         `📚 <strong>Comandos Disponíveis</strong>\n\n` +
         `<strong>Adicionar:</strong>\n` +
-        `• +300 salário → adiciona entrada\n` +
-        `• -45 mercado → adiciona saída\n\n` +
+        `• +1000 salário → adiciona entrada\n` +
+        `• -80 uber → adiciona saída\n` +
+        `• -150 poupança → adiciona investimento\n\n` +
         `<strong>Consultas:</strong>\n` +
         `• saldo → mostra saldo atual\n` +
         `• entradas → total de entradas\n` +
         `• saídas → total de saídas\n` +
-        `• últimos → últimas transações\n\n` +
+        `• investido → total investido\n` +
+        `• ultimos → últimas transações\n\n` +
         `<strong>Dados:</strong>\n` +
         `• exportar → baixa backup JSON\n` +
         `• importar → importa backup\n` +
@@ -467,7 +566,7 @@ function showHelp() {
 // ===================================
 
 /**
- * Exporta dados como JSON
+ * Exporta dados como JSON (método compatível com iOS/Safari)
  */
 function exportData() {
     try {
@@ -477,17 +576,16 @@ function exportData() {
             exportDate: new Date().toISOString()
         };
         
-        const json = JSON.stringify(data, null, 2);
-        const blob = new Blob([json], { type: 'application/json' });
-        const url = URL.createObjectURL(blob);
+        // Método compatível com iOS/Safari
+        const dataStr = "data:application/json;charset=utf-8," + 
+                        encodeURIComponent(JSON.stringify(data, null, 2));
         
         const a = document.createElement('a');
-        a.href = url;
+        a.href = dataStr;
         a.download = `pocketfinance_backup_${formatDateForFile()}.json`;
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
-        URL.revokeObjectURL(url);
         
         showBotMessage(`📥 <strong>Backup exportado!</strong>\n\nArquivo baixado com ${appState.transactions.length} transações.`);
     } catch (error) {
@@ -658,12 +756,17 @@ function closeInputModal() {
 function handleInputModalConfirm() {
     if (!appState.pendingAction) return;
     
-    const { type, value } = appState.pendingAction;
+    let { type, value } = appState.pendingAction;
     const description = DOM.modalInput.value.trim();
     
     if (!description) {
         showBotMessage('❌ Descrição não pode estar vazia.');
         return;
+    }
+    
+    // Verifica se é investimento (só para saídas)
+    if (type === 'saida' && isInvestment(description)) {
+        type = 'investimento';
     }
     
     // Pega categoria selecionada ou detecta automaticamente
@@ -745,10 +848,12 @@ function updateIndicators() {
     const balance = calculateBalance();
     const income = calculateTotalIncome();
     const expenses = calculateTotalExpenses();
+    const invested = calculateTotalInvested();
     
     DOM.balanceDisplay.textContent = formatCurrency(balance);
     DOM.incomeDisplay.textContent = formatCurrency(income);
     DOM.expenseDisplay.textContent = formatCurrency(expenses);
+    DOM.investedDisplay.textContent = formatCurrency(invested);
 }
 
 // ===================================
@@ -756,11 +861,16 @@ function updateIndicators() {
 // ===================================
 
 /**
- * Calcula saldo total
+ * Calcula saldo total (entradas - saídas - investimentos)
  */
 function calculateBalance() {
     return appState.transactions.reduce((sum, t) => {
-        return sum + (t.type === 'entrada' ? t.value : -t.value);
+        if (t.type === 'entrada') {
+            return sum + t.value;
+        } else if (t.type === 'saida' || t.type === 'investimento') {
+            return sum - t.value;
+        }
+        return sum;
     }, 0);
 }
 
@@ -768,6 +878,28 @@ function calculateBalance() {
  * Calcula total de entradas
  */
 function calculateTotalIncome() {
+    return appState.transactions
+        .filter(t => t.type === 'entrada')
+        .reduce((sum, t) => sum + t.value, 0);
+}
+
+/**
+ * Calcula total de saídas (sem investimentos)
+ */
+function calculateTotalExpenses() {
+    return appState.transactions
+        .filter(t => t.type === 'saida')
+        .reduce((sum, t) => sum + t.value, 0);
+}
+
+/**
+ * Calcula total investido
+ */
+function calculateTotalInvested() {
+    return appState.transactions
+        .filter(t => t.type === 'investimento')
+        .reduce((sum, t) => sum + t.value, 0);
+}
     return appState.transactions
         .filter(t => t.type === 'entrada')
         .reduce((sum, t) => sum + t.value, 0);
