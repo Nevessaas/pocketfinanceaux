@@ -152,6 +152,10 @@ body {
     color: var(--color-danger);
 }
 
+.indicator-invested .indicator-value {
+    color: #9333ea;
+}
+
 /* Chat Container */
 .chat-container {
     flex: 1;
@@ -272,6 +276,10 @@ body {
     border-left-color: var(--color-danger);
 }
 
+.transaction-item.invested {
+    border-left-color: #9333ea;
+}
+
 .transaction-info {
     flex: 1;
 }
@@ -287,6 +295,10 @@ body {
 
 .transaction-value.expense {
     color: var(--color-danger);
+}
+
+.transaction-value.invested {
+    color: #9333ea;
 }
 
 .transaction-desc {
