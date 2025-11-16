@@ -1,24 +1,120 @@
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>8d76a434-1199-4bd3-a645-b9de9b653d6f</title>
-    <meta name="description" content="Lovable Generated Project" />
-    <meta name="author" content="Lovable" />
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="PocketFinance Chat - Seu assistente financeiro pessoal via chat">
+    <title>PocketFinance Chat - Controle Financeiro Simples</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <!-- Container Principal -->
+    <div class="app-container">
+        
+        <!-- Header com Indicadores -->
+        <header class="header">
+            <div class="header-content">
+                <h1 class="app-title">
+                    <svg class="logo-icon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M12 2L2 7L12 12L22 7L12 2Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                        <path d="M2 17L12 22L22 17" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                        <path d="M2 12L12 17L22 12" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                    PocketFinance
+                </h1>
+                <div class="indicators">
+                    <div class="indicator indicator-balance">
+                        <span class="indicator-label">Saldo</span>
+                        <span class="indicator-value" id="balance-display">R$ 0,00</span>
+                    </div>
+                    <div class="indicator indicator-income">
+                        <span class="indicator-label">Entradas</span>
+                        <span class="indicator-value" id="income-display">R$ 0,00</span>
+                    </div>
+                    <div class="indicator indicator-expense">
+                        <span class="indicator-label">Saídas</span>
+                        <span class="indicator-value" id="expense-display">R$ 0,00</span>
+                    </div>
+                </div>
+            </div>
+        </header>
 
-    <meta property="og:title" content="8d76a434-1199-4bd3-a645-b9de9b653d6f" />
-    <meta property="og:description" content="Lovable Generated Project" />
-    <meta property="og:type" content="website" />
-    <meta property="og:image" content="https://lovable.dev/opengraph-image-p98pqg.png" />
+        <!-- Área de Chat -->
+        <main class="chat-container" id="chat-container">
+            <div class="chat-messages" id="chat-messages">
+                <!-- Mensagem de Boas-vindas -->
+                <div class="message bot-message">
+                    <div class="message-content">
+                        <p>👋 Olá! Sou seu assistente financeiro.</p>
+                        <p>Digite comandos como:</p>
+                        <ul>
+                            <li><strong>+300 salário</strong> → adicionar entrada</li>
+                            <li><strong>-45 mercado</strong> → adicionar saída</li>
+                            <li><strong>saldo</strong> → ver saldo atual</li>
+                            <li><strong>últimos</strong> → últimas transações</li>
+                            <li><strong>exportar</strong> → baixar dados</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </main>
 
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:site" content="@Lovable" />
-    <meta name="twitter:image" content="https://lovable.dev/opengraph-image-p98pqg.png" />
-  </head>
+        <!-- Input Area -->
+        <footer class="input-container">
+            <div class="input-wrapper">
+                <input 
+                    type="text" 
+                    id="user-input" 
+                    class="user-input" 
+                    placeholder="Ex.: +300 salário, -45 mercado, saldo..."
+                    autocomplete="off"
+                    aria-label="Digite seu comando"
+                />
+                <button id="send-button" class="send-button" aria-label="Enviar mensagem">
+                    <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M22 2L11 13" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                        <path d="M22 2L15 22L11 13L2 9L22 2Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                </button>
+            </div>
+        </footer>
 
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
-  </body>
+        <!-- Modal de Confirmação -->
+        <div class="modal" id="confirm-modal">
+            <div class="modal-content">
+                <h2 class="modal-title" id="modal-title">Confirmação</h2>
+                <p class="modal-message" id="modal-message">Tem certeza?</p>
+                <div class="modal-actions">
+                    <button class="modal-button modal-cancel" id="modal-cancel">Cancelar</button>
+                    <button class="modal-button modal-confirm" id="modal-confirm">Confirmar</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Modal de Input Adicional -->
+        <div class="modal" id="input-modal">
+            <div class="modal-content">
+                <h2 class="modal-title">Informação adicional</h2>
+                <p class="modal-message" id="input-modal-message">Digite a descrição:</p>
+                <input type="text" id="modal-input" class="modal-input" placeholder="Ex: mercado, uber...">
+                <div class="category-buttons" id="category-buttons">
+                    <button class="category-btn" data-category="comida">🍔 Comida</button>
+                    <button class="category-btn" data-category="transporte">🚗 Transporte</button>
+                    <button class="category-btn" data-category="contas">📄 Contas</button>
+                    <button class="category-btn" data-category="lazer">🎮 Lazer</button>
+                    <button class="category-btn" data-category="outro">📦 Outro</button>
+                </div>
+                <div class="modal-actions">
+                    <button class="modal-button modal-cancel" id="input-modal-cancel">Cancelar</button>
+                    <button class="modal-button modal-confirm" id="input-modal-confirm">Confirmar</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Input de Arquivo (escondido) -->
+        <input type="file" id="file-input" accept=".json" style="display: none;">
+    </div>
+
+    <script src="app.js"></script>
+</body>
 </html>
