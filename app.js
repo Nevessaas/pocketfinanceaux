@@ -245,12 +245,12 @@ function processCommand(input) {
  * Processa entrada de transação (+valor ou -valor)
  */
 function processTransactionInput(input) {
-    // Regex para capturar: +/-valor [descrição]
-    const regex = /^([+\-])\s*(\d+(?:[.,]\d+)?)\s*(.*)$/;
+    // Regex para capturar: +/-/=valor [descrição]
+    const regex = /^([+\-=])\s*(\d+(?:[.,]\d+)?)\s*(.*)$/;
     const match = input.match(regex);
     
     if (!match) {
-        showBotMessage('❌ Não entendi. Use:\n• <strong>+valor descrição</strong> (entrada)\n• <strong>-valor descrição</strong> (saída/investimento)\n• <strong>saldo</strong>, <strong>investido</strong>, <strong>exportar</strong>');
+        showBotMessage('❌ Não entendi. Use:\n• <strong>+valor descrição</strong> (entrada)\n• <strong>-valor descrição</strong> (saída)\n• <strong>=valor descrição</strong> (investimento)\n• <strong>saldo</strong>, <strong>investido</strong>, <strong>exportar</strong>');
         return;
     }
     
@@ -268,13 +268,17 @@ function processTransactionInput(input) {
     
     // Se não há descrição, pede ao usuário
     if (!desc) {
-        const baseType = sign === '+' ? 'entrada' : 'saida';
+        let baseType;
+        if (sign === '=') {
+            baseType = 'investimento';
+        } else {
+            baseType = sign === '+' ? 'entrada' : 'saida';
+        }
         requestAdditionalInfo(baseType, value);
     } else {
-        // Detecta se é investimento (para qualquer sinal)
+        // Define tipo baseado no sinal
         let type;
-        
-        if (isInvestment(desc)) {
+        if (sign === '=') {
             type = 'investimento';
         } else {
             type = sign === '+' ? 'entrada' : 'saida';
@@ -548,7 +552,7 @@ function showHelp() {
         `<strong>Adicionar:</strong>\n` +
         `• +1000 salário → adiciona entrada\n` +
         `• -80 uber → adiciona saída\n` +
-        `• -150 poupança → adiciona investimento\n\n` +
+        `• =150 poupança → adiciona investimento\n\n` +
         `<strong>Consultas:</strong>\n` +
         `• saldo → mostra saldo atual\n` +
         `• entradas → total de entradas\n` +
@@ -763,11 +767,6 @@ function handleInputModalConfirm() {
     if (!description) {
         showBotMessage('❌ Descrição não pode estar vazia.');
         return;
-    }
-    
-    // Verifica se é investimento (para qualquer tipo)
-    if (isInvestment(description)) {
-        type = 'investimento';
     }
     
     // Pega categoria selecionada ou detecta automaticamente
