@@ -177,7 +177,7 @@ function validateTransaction(transaction) {
     return (
         transaction &&
         typeof transaction.id === 'string' &&
-        (transaction.type === 'entrada' || transaction.type === 'saida' || transaction.type === 'investimento') &&
+        (transaction.type === 'entrada' || transaction.type === 'saida' || transaction.type === 'investimento' || transaction.type === 'saque_investimento') &&
         typeof transaction.value === 'number' &&
         !isNaN(transaction.value) &&
         typeof transaction.description === 'string' &&
@@ -233,7 +233,7 @@ function processCommand(input) {
         exportData();
     } else if (inputLower === 'limpar') {
         confirmClearData();
-    } else if (inputLower === 'ajuda' || inputLower === 'help') {
+    } else if (inputLower === 'ajuda' || inputLower === 'help' || inputLower === '!c') {
         showHelp();
     } else {
         // Tenta processar como transação
@@ -245,12 +245,12 @@ function processCommand(input) {
  * Processa entrada de transação (+valor ou -valor)
  */
 function processTransactionInput(input) {
-    // Regex para capturar: +/-/=valor [descrição]
-    const regex = /^([+\-=])\s*(\d+(?:[.,]\d+)?)\s*(.*)$/;
+    // Regex para capturar: +/-/=/==valor [descrição]
+    const regex = /^(==|[+\-=])\s*(\d+(?:[.,]\d+)?)\s*(.*)$/;
     const match = input.match(regex);
     
     if (!match) {
-        showBotMessage('❌ Não entendi. Use:\n• <strong>+valor descrição</strong> (entrada)\n• <strong>-valor descrição</strong> (saída)\n• <strong>=valor descrição</strong> (investimento)\n• <strong>saldo</strong>, <strong>investido</strong>, <strong>exportar</strong>');
+        showBotMessage('❌ Não entendi. Use:\n• <strong>+valor descrição</strong> (entrada)\n• <strong>-valor descrição</strong> (saída)\n• <strong>=valor descrição</strong> (investimento)\n• <strong>==valor descrição</strong> (saque investimento)\n• <strong>!c</strong> (ver comandos)');
         return;
     }
     
@@ -271,6 +271,8 @@ function processTransactionInput(input) {
         let baseType;
         if (sign === '=') {
             baseType = 'investimento';
+        } else if (sign === '==') {
+            baseType = 'saque_investimento';
         } else {
             baseType = sign === '+' ? 'entrada' : 'saida';
         }
@@ -280,6 +282,8 @@ function processTransactionInput(input) {
         let type;
         if (sign === '=') {
             type = 'investimento';
+        } else if (sign === '==') {
+            type = 'saque_investimento';
         } else {
             type = sign === '+' ? 'entrada' : 'saida';
         }
@@ -383,17 +387,22 @@ function addTransaction(type, value, description, category) {
     } else if (type === 'investimento') {
         typeText = '💎 Investimento';
         sign = '-';
+    } else if (type === 'saque_investimento') {
+        typeText = '💰 Saque de Investimento';
+        sign = '+';
     } else {
         typeText = '💸 Saída';
         sign = '-';
     }
     
     const balance = calculateBalance();
+    const invested = calculateTotalInvested();
     
     showBotMessage(
-        `${typeText} ${type === 'investimento' ? 'realizado' : 'adicionada'}!\n\n` +
+        `${typeText} ${type === 'investimento' ? 'realizado' : type === 'saque_investimento' ? 'realizado' : 'adicionada'}!\n\n` +
         `<strong>${sign}${formatCurrency(value)}</strong> — ${description} (${category})\n\n` +
-        `💰 Saldo atual: <strong>${formatCurrency(balance)}</strong>`
+        `💰 Saldo: <strong>${formatCurrency(balance)}</strong>` +
+        (type === 'saque_investimento' ? ` | 💎 Investido: <strong>${formatCurrency(invested)}</strong>` : '')
     );
 }
 
@@ -465,7 +474,7 @@ function showTotalExpenses() {
  */
 function showInvested() {
     const invested = calculateTotalInvested();
-    const investments = appState.transactions.filter(t => t.type === 'investimento');
+    const investments = appState.transactions.filter(t => t.type === 'investimento' || t.type === 'saque_investimento');
     
     if (investments.length === 0) {
         showBotMessage('💎 <strong>Total Investido: R$ 0,00</strong>\n\nNenhum investimento registrado ainda.');
@@ -481,8 +490,11 @@ function showInvested() {
     html += `📊 Últimas transações de investimento:\n\n`;
     
     recent.forEach(t => {
-        html += `<div class="transaction-item">`;
-        html += `<strong>-${formatCurrency(t.value)}</strong> — ${escapeHtml(t.description)}<br>`;
+        const isWithdraw = t.type === 'saque_investimento';
+        const sign = isWithdraw ? '+' : '-';
+        const icon = isWithdraw ? '💰' : '💎';
+        html += `<div class="transaction-item ${t.type === 'investimento' ? 'invested' : 'income'}">`;
+        html += `${icon} <strong>${sign}${formatCurrency(t.value)}</strong> — ${escapeHtml(t.description)}<br>`;
         html += `<small>${formatDate(t.date)} • ${escapeHtml(t.category)}</small>`;
         html += `<button class="delete-btn" onclick="confirmDelete('${t.id}')">🗑️</button>`;
         html += `</div>\n`;
@@ -521,6 +533,10 @@ function showLastTransactions() {
             sign = '-';
             typeClass = 'invested';
             icon = '💎';
+        } else if (t.type === 'saque_investimento') {
+            sign = '+';
+            typeClass = 'income';
+            icon = '💰';
         } else {
             sign = '-';
             typeClass = 'expense';
@@ -549,10 +565,11 @@ function showLastTransactions() {
 function showHelp() {
     showBotMessage(
         `📚 <strong>Comandos Disponíveis</strong>\n\n` +
-        `<strong>Adicionar:</strong>\n` +
+        `<strong>Transações:</strong>\n` +
         `• +1000 salário → adiciona entrada\n` +
         `• -80 uber → adiciona saída\n` +
-        `• =150 poupança → adiciona investimento\n\n` +
+        `• =150 poupança → adiciona investimento\n` +
+        `• ==200 resgate → saca investimento\n\n` +
         `<strong>Consultas:</strong>\n` +
         `• saldo → mostra saldo atual\n` +
         `• entradas → total de entradas\n` +
@@ -562,7 +579,8 @@ function showHelp() {
         `<strong>Dados:</strong>\n` +
         `• exportar → baixa backup JSON\n` +
         `• importar → importa backup\n` +
-        `• limpar → apaga todos os dados`
+        `• limpar → apaga todos os dados\n` +
+        `• !c → mostra esta ajuda`
     );
 }
 
@@ -861,11 +879,11 @@ function updateIndicators() {
 // ===================================
 
 /**
- * Calcula saldo total (entradas - saídas - investimentos)
+ * Calcula saldo total (entradas + saques_investimento - saídas - investimentos)
  */
 function calculateBalance() {
     return appState.transactions.reduce((sum, t) => {
-        if (t.type === 'entrada') {
+        if (t.type === 'entrada' || t.type === 'saque_investimento') {
             return sum + t.value;
         } else if (t.type === 'saida' || t.type === 'investimento') {
             return sum - t.value;
@@ -893,12 +911,17 @@ function calculateTotalExpenses() {
 }
 
 /**
- * Calcula total investido
+ * Calcula total investido (investimentos - saques)
  */
 function calculateTotalInvested() {
-    return appState.transactions
-        .filter(t => t.type === 'investimento')
-        .reduce((sum, t) => sum + t.value, 0);
+    return appState.transactions.reduce((sum, t) => {
+        if (t.type === 'investimento') {
+            return sum + t.value;
+        } else if (t.type === 'saque_investimento') {
+            return sum - t.value;
+        }
+        return sum;
+    }, 0);
 }
 
 // ===================================
