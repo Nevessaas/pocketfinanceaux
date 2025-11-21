@@ -271,12 +271,13 @@ function processTransactionInput(input) {
         const baseType = sign === '+' ? 'entrada' : 'saida';
         requestAdditionalInfo(baseType, value);
     } else {
-        // Detecta se é investimento ou tipo normal
-        let type = sign === '+' ? 'entrada' : 'saida';
+        // Detecta se é investimento (para qualquer sinal)
+        let type;
         
-        // Verifica se é investimento (só para valores negativos)
-        if (sign === '-' && isInvestment(desc)) {
+        if (isInvestment(desc)) {
             type = 'investimento';
+        } else {
+            type = sign === '+' ? 'entrada' : 'saida';
         }
         
         // Detecta categoria automaticamente
@@ -764,8 +765,8 @@ function handleInputModalConfirm() {
         return;
     }
     
-    // Verifica se é investimento (só para saídas)
-    if (type === 'saida' && isInvestment(description)) {
+    // Verifica se é investimento (para qualquer tipo)
+    if (isInvestment(description)) {
         type = 'investimento';
     }
     
@@ -898,19 +899,6 @@ function calculateTotalExpenses() {
 function calculateTotalInvested() {
     return appState.transactions
         .filter(t => t.type === 'investimento')
-        .reduce((sum, t) => sum + t.value, 0);
-}
-    return appState.transactions
-        .filter(t => t.type === 'entrada')
-        .reduce((sum, t) => sum + t.value, 0);
-}
-
-/**
- * Calcula total de saídas
- */
-function calculateTotalExpenses() {
-    return appState.transactions
-        .filter(t => t.type === 'saida')
         .reduce((sum, t) => sum + t.value, 0);
 }
 
