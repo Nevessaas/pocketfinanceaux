@@ -242,32 +242,51 @@ function processCommand(input) {
 }
 
 /**
- * Processa entrada de transação (+valor ou -valor)
+ * Processa entrada de transação (+valor, -valor, =valor, ==valor)
  */
 function processTransactionInput(input) {
-    // Regex para capturar: +/-/=/==valor [descrição]
-    const regex = /^(==|[+\-=])\s*(\d+(?:[.,]\d+)?)\s*(.*)$/;
-    const match = input.match(regex);
-    
-    if (!match) {
+    // Normaliza espaços no começo
+    const trimmed = input.trim();
+
+    // Detecta o sinal (== tem prioridade sobre =)
+    let sign = null;
+    let rest = '';
+
+    if (trimmed.startsWith('==')) {
+        sign = '==';
+        rest = trimmed.slice(2);
+    } else if (trimmed[0] === '+' || trimmed[0] === '-' || trimmed[0] === '=') {
+        sign = trimmed[0];
+        rest = trimmed.slice(1);
+    }
+
+    if (!sign) {
         showBotMessage('❌ Não entendi. Use:\n• <strong>+valor descrição</strong> (entrada)\n• <strong>-valor descrição</strong> (saída)\n• <strong>=valor descrição</strong> (investimento)\n• <strong>==valor descrição</strong> (saque investimento)\n• <strong>!c</strong> (ver comandos)');
         return;
     }
-    
-    const [, sign, valueStr, description] = match;
-    
+
+    // Separa valor e descrição do restante
+    const valueDescMatch = rest.trim().match(/^(\d+(?:[.,]\d+)?)(.*)$/);
+
+    if (!valueDescMatch) {
+        showBotMessage('❌ Não entendi o valor. Use algo como +50 mercado ou ==100 resgate.');
+        return;
+    }
+
+    const [, valueStr, descriptionRaw] = valueDescMatch;
+
     // Normaliza valor (substitui vírgula por ponto)
     const value = parseFloat(valueStr.replace(',', '.'));
-    
+
     if (isNaN(value) || value <= 0) {
         showBotMessage('❌ Valor inválido. Use números positivos como +50 ou -30,5');
         return;
     }
-    
-    const desc = description.trim();
-    
+
+    const description = descriptionRaw.trim();
+
     // Se não há descrição, pede ao usuário
-    if (!desc) {
+    if (!description) {
         let baseType;
         if (sign === '=') {
             baseType = 'investimento';
@@ -287,10 +306,10 @@ function processTransactionInput(input) {
         } else {
             type = sign === '+' ? 'entrada' : 'saida';
         }
-        
+
         // Detecta categoria automaticamente
-        const category = detectCategory(desc);
-        addTransaction(type, value, desc, category);
+        const category = detectCategory(description);
+        addTransaction(type, value, description, category);
     }
 }
 
