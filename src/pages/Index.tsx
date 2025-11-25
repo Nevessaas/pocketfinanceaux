@@ -1,12 +1,441 @@
-// Update this page (the content is just a fallback if you fail to update the page)
+import { useState, useRef, useEffect } from 'react';
+import { useFinanceData, TransactionType } from '@/hooks/useFinanceData';
+import { FinanceHeader } from '@/components/FinanceHeader';
+import { ChatMessage } from '@/components/ChatMessage';
+import { TransactionItem } from '@/components/TransactionItem';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Send } from 'lucide-react';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { useToast } from '@/hooks/use-toast';
+import {
+  calculateBalance,
+  calculateTotalIncome,
+  calculateTotalExpenses,
+  calculateTotalInvested,
+  formatCurrency,
+  detectCategory
+} from '@/lib/financeUtils';
 
 const Index = () => {
-  return (
-    <div className="flex min-h-screen items-center justify-center bg-background">
-      <div className="text-center">
-        <h1 className="mb-4 text-4xl font-bold">Welcome to Your Blank App</h1>
-        <p className="text-xl text-muted-foreground">Start building your amazing project here!</p>
+  const [input, setInput] = useState('');
+  const [messages, setMessages] = useState<Array<{ isUser: boolean; content: React.ReactNode }>>([]);
+  const [confirmDialog, setConfirmDialog] = useState<{
+    open: boolean;
+    title: string;
+    description: string;
+    onConfirm: () => void;
+  }>({ open: false, title: '', description: '', onConfirm: () => {} });
+  
+  const { transactions, addTransaction, deleteTransaction, clearAllData, importData, exportData } = useFinanceData();
+  const { toast } = useToast();
+  const chatEndRef = useRef<HTMLDivElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages]);
+
+  const addBotMessage = (content: React.ReactNode) => {
+    setMessages(prev => [...prev, { isUser: false, content }]);
+  };
+
+  const addUserMessage = (text: string) => {
+    setMessages(prev => [...prev, { isUser: true, content: text }]);
+  };
+
+  const processCommand = (input: string) => {
+    const inputLower = input.toLowerCase();
+
+    if (inputLower === 'saldo') {
+      showBalance();
+    } else if (inputLower === 'ultimos' || inputLower === 'últimos') {
+      showLastTransactions();
+    } else if (inputLower === 'entradas') {
+      showTotalIncome();
+    } else if (inputLower === 'saidas' || inputLower === 'saídas') {
+      showTotalExpenses();
+    } else if (inputLower === 'investido') {
+      showInvested();
+    } else if (inputLower === 'exportar') {
+      handleExport();
+    } else if (inputLower === 'importar') {
+      fileInputRef.current?.click();
+    } else if (inputLower === 'limpar') {
+      confirmClear();
+    } else if (inputLower === 'ajuda' || inputLower === 'help' || inputLower === '!c') {
+      showHelp();
+    } else {
+      processTransactionInput(input);
+    }
+  };
+
+  const processTransactionInput = (input: string) => {
+    const trimmed = input.trim();
+    let sign = null;
+    let rest = '';
+
+    if (trimmed.startsWith('==')) {
+      sign = '==';
+      rest = trimmed.slice(2);
+    } else if (trimmed[0] === '+' || trimmed[0] === '-' || trimmed[0] === '=') {
+      sign = trimmed[0];
+      rest = trimmed.slice(1);
+    }
+
+    if (!sign) {
+      addBotMessage(
+        <div>
+          <p>❌ Não entendi. Use:</p>
+          <ul className="list-disc ml-4 mt-2">
+            <li><strong>+valor descrição</strong> (entrada)</li>
+            <li><strong>-valor descrição</strong> (saída)</li>
+            <li><strong>=valor descrição</strong> (investimento)</li>
+            <li><strong>==valor descrição</strong> (saque investimento)</li>
+            <li><strong>!c</strong> (ver comandos)</li>
+          </ul>
+        </div>
+      );
+      return;
+    }
+
+    const valueDescMatch = rest.trim().match(/^(\d+(?:[.,]\d+)?)(.*)$/);
+    if (!valueDescMatch) {
+      addBotMessage('❌ Não entendi o valor. Use algo como +50 mercado ou ==100 resgate.');
+      return;
+    }
+
+    const [, valueStr, descriptionRaw] = valueDescMatch;
+    const value = parseFloat(valueStr.replace(',', '.'));
+
+    if (isNaN(value) || value <= 0) {
+      addBotMessage('❌ Valor inválido. Use números positivos como +50 ou -30,5');
+      return;
+    }
+
+    const description = descriptionRaw.trim();
+    if (!description) {
+      addBotMessage('❌ Por favor, adicione uma descrição. Ex: +100 salário');
+      return;
+    }
+
+    let type: TransactionType;
+    if (sign === '=') {
+      type = 'investimento';
+    } else if (sign === '==') {
+      type = 'saque_investimento';
+    } else {
+      type = sign === '+' ? 'entrada' : 'saida';
+    }
+
+    const category = detectCategory(description);
+    addTransaction(type, value, description, category);
+
+    const typeText = {
+      entrada: '✅ Entrada',
+      saida: '💸 Saída',
+      investimento: '💎 Investimento',
+      saque_investimento: '💰 Saque de Investimento'
+    }[type];
+
+    const signDisplay = type === 'entrada' || type === 'saque_investimento' ? '+' : '-';
+    const balance = calculateBalance(transactions);
+    const invested = calculateTotalInvested(transactions);
+
+    addBotMessage(
+      <div>
+        <p>{typeText} adicionado!</p>
+        <p className="font-bold mt-2">{signDisplay}{formatCurrency(value)} — {description} ({category})</p>
+        <p className="mt-2">💰 Saldo: <strong>{formatCurrency(balance)}</strong></p>
+        {type === 'saque_investimento' && (
+          <p>💎 Investido: <strong>{formatCurrency(invested)}</strong></p>
+        )}
       </div>
+    );
+  };
+
+  const showBalance = () => {
+    const balance = calculateBalance(transactions);
+    const income = calculateTotalIncome(transactions);
+    const expenses = calculateTotalExpenses(transactions);
+    const invested = calculateTotalInvested(transactions);
+
+    addBotMessage(
+      <div>
+        <p>💰 <strong>Saldo atual: {formatCurrency(balance)}</strong></p>
+        <p className="mt-2">📈 Entradas: {formatCurrency(income)}</p>
+        <p>📉 Saídas: {formatCurrency(expenses)}</p>
+        <p>💎 Investido: {formatCurrency(invested)}</p>
+      </div>
+    );
+  };
+
+  const showTotalIncome = () => {
+    const income = calculateTotalIncome(transactions);
+    const count = transactions.filter(t => t.type === 'entrada').length;
+    addBotMessage(
+      <div>
+        <p>📈 <strong>Total de Entradas</strong></p>
+        <p className="mt-2">{formatCurrency(income)} em {count} transação(ões)</p>
+      </div>
+    );
+  };
+
+  const showTotalExpenses = () => {
+    const expenses = calculateTotalExpenses(transactions);
+    const count = transactions.filter(t => t.type === 'saida').length;
+    addBotMessage(
+      <div>
+        <p>📉 <strong>Total de Saídas</strong></p>
+        <p className="mt-2">{formatCurrency(expenses)} em {count} transação(ões)</p>
+      </div>
+    );
+  };
+
+  const showInvested = () => {
+    const invested = calculateTotalInvested(transactions);
+    const investments = transactions.filter(t => t.type === 'investimento' || t.type === 'saque_investimento');
+
+    if (investments.length === 0) {
+      addBotMessage(
+        <div>
+          <p>💎 <strong>Total Investido: R$ 0,00</strong></p>
+          <p className="mt-2">Nenhum investimento registrado ainda.</p>
+        </div>
+      );
+      return;
+    }
+
+    const recent = [...investments]
+      .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+      .slice(0, 5);
+
+    addBotMessage(
+      <div>
+        <p>💎 <strong>Total Investido: {formatCurrency(invested)}</strong></p>
+        <p className="mt-2 mb-2">📊 Últimas transações de investimento:</p>
+        <div className="space-y-1">
+          {recent.map(t => (
+            <TransactionItem key={t.id} transaction={t} onDelete={handleDeleteTransaction} />
+          ))}
+        </div>
+        {investments.length > 5 && (
+          <p className="text-xs mt-2">+ {investments.length - 5} investimento(s) a mais</p>
+        )}
+      </div>
+    );
+  };
+
+  const showLastTransactions = () => {
+    if (transactions.length === 0) {
+      addBotMessage('📭 Nenhuma transação registrada ainda.');
+      return;
+    }
+
+    const recent = [...transactions]
+      .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+      .slice(0, 10);
+
+    addBotMessage(
+      <div>
+        <p className="font-bold mb-2">📋 Últimas Transações</p>
+        <div className="space-y-1">
+          {recent.map(t => (
+            <TransactionItem key={t.id} transaction={t} onDelete={handleDeleteTransaction} />
+          ))}
+        </div>
+      </div>
+    );
+  };
+
+  const showHelp = () => {
+    addBotMessage(
+      <div>
+        <p className="font-bold">📚 Comandos Disponíveis</p>
+        <div className="mt-2 space-y-2">
+          <div>
+            <p className="font-semibold">Transações:</p>
+            <ul className="list-disc ml-4 text-sm">
+              <li>+1000 salário → adiciona entrada</li>
+              <li>-80 uber → adiciona saída</li>
+              <li>=150 poupança → adiciona investimento</li>
+              <li>==200 resgate → saca investimento</li>
+            </ul>
+          </div>
+          <div>
+            <p className="font-semibold">Consultas:</p>
+            <ul className="list-disc ml-4 text-sm">
+              <li>saldo → mostra saldo atual</li>
+              <li>entradas → total de entradas</li>
+              <li>saídas → total de saídas</li>
+              <li>investido → total investido</li>
+              <li>ultimos → últimas transações</li>
+            </ul>
+          </div>
+          <div>
+            <p className="font-semibold">Dados:</p>
+            <ul className="list-disc ml-4 text-sm">
+              <li>exportar → baixa backup JSON</li>
+              <li>importar → importa backup</li>
+              <li>limpar → apaga todos os dados</li>
+              <li>!c → mostra esta ajuda</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  const handleExport = () => {
+    exportData();
+    toast({
+      title: "Backup exportado!",
+      description: `Arquivo baixado com ${transactions.length} transações.`,
+    });
+  };
+
+  const handleImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    try {
+      const newCount = await importData(file);
+      toast({
+        title: "Importação concluída!",
+        description: `${newCount} novas transações adicionadas.`,
+      });
+      addBotMessage(
+        <div>
+          <p>📤 <strong>Importação concluída!</strong></p>
+          <p className="mt-2">{newCount} novas transações adicionadas.</p>
+          <p>Total: {transactions.length} transações.</p>
+        </div>
+      );
+    } catch (error) {
+      toast({
+        title: "Erro ao importar",
+        description: "Verifique se é um backup válido.",
+        variant: "destructive",
+      });
+    }
+    e.target.value = '';
+  };
+
+  const confirmClear = () => {
+    setConfirmDialog({
+      open: true,
+      title: '⚠️ Limpar Todos os Dados',
+      description: `Isso vai apagar TODAS as ${transactions.length} transações. Esta ação não pode ser desfeita! Recomendamos exportar um backup antes.`,
+      onConfirm: () => {
+        clearAllData();
+        addBotMessage('🗑️ Todos os dados foram apagados. Você pode começar do zero ou importar um backup.');
+        setConfirmDialog({ ...confirmDialog, open: false });
+      }
+    });
+  };
+
+  const handleDeleteTransaction = (id: string) => {
+    const transaction = transactions.find(t => t.id === id);
+    if (!transaction) return;
+
+    setConfirmDialog({
+      open: true,
+      title: 'Excluir Transação',
+      description: `Deseja excluir: ${transaction.description} - ${formatCurrency(transaction.value)}?`,
+      onConfirm: () => {
+        deleteTransaction(id);
+        addBotMessage(`🗑️ Transação removida: ${transaction.description}`);
+        setConfirmDialog({ ...confirmDialog, open: false });
+      }
+    });
+  };
+
+  const handleSendMessage = () => {
+    if (!input.trim()) return;
+    addUserMessage(input);
+    processCommand(input);
+    setInput('');
+  };
+
+  const handleKeyPress = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter') {
+      handleSendMessage();
+    }
+  };
+
+  return (
+    <div className="flex flex-col h-screen max-w-3xl mx-auto bg-background shadow-lg">
+      <FinanceHeader transactions={transactions} />
+
+      <main className="flex-1 overflow-y-auto p-6 bg-muted">
+        <div className="flex flex-col gap-4">
+          <ChatMessage>
+            <div>
+              <p>Bem-vindo ao PocketFinance 🤍</p>
+              <p className="mt-2">Use comandos como:</p>
+              <ul className="list-disc ml-4 mt-2">
+                <li><strong>+1000 salário</strong> (entrada)</li>
+                <li><strong>-80 uber</strong> (saída)</li>
+                <li><strong>=150 poupança</strong> (investimento)</li>
+                <li><strong>==200 resgate</strong> (saque investimento)</li>
+                <li><strong>!c</strong> (ver todos os comandos)</li>
+              </ul>
+              <p className="mt-2">Pode começar.</p>
+            </div>
+          </ChatMessage>
+          {messages.map((msg, idx) => (
+            <ChatMessage key={idx} isUser={msg.isUser}>
+              {msg.content}
+            </ChatMessage>
+          ))}
+          <div ref={chatEndRef} />
+        </div>
+      </main>
+
+      <footer className="bg-background border-t border-border p-4">
+        <div className="flex gap-2">
+          <Input
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyPress={handleKeyPress}
+            placeholder="Ex.: +300 salário, -45 mercado, =100 poupança, ==50 saque, !c"
+            className="flex-1"
+          />
+          <Button onClick={handleSendMessage} size="icon">
+            <Send className="w-5 h-5" />
+          </Button>
+        </div>
+      </footer>
+
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept=".json"
+        onChange={handleImport}
+        className="hidden"
+      />
+
+      <AlertDialog open={confirmDialog.open} onOpenChange={(open) => setConfirmDialog({ ...confirmDialog, open })}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{confirmDialog.title}</AlertDialogTitle>
+            <AlertDialogDescription>{confirmDialog.description}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmDialog.onConfirm}>Confirmar</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 };
