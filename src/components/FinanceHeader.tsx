@@ -7,6 +7,7 @@ import {
   formatCurrency 
 } from '@/lib/financeUtils';
 import { Layers } from 'lucide-react';
+import { ThemeToggle } from './ThemeToggle';
 
 interface FinanceHeaderProps {
   transactions: Transaction[];
@@ -22,10 +23,13 @@ export const FinanceHeader = ({ transactions }: FinanceHeaderProps) => {
     <header className="sticky top-0 z-10 bg-background border-b border-border">
       <div className="p-4">
         <div className="flex flex-col gap-4">
-          <h1 className="flex items-center gap-2 text-xl font-bold text-foreground">
-            <Layers className="w-8 h-8 text-primary" />
-            PocketFinance
-          </h1>
+          <div className="flex items-center justify-between">
+            <h1 className="flex items-center gap-2 text-xl font-bold text-foreground">
+              <Layers className="w-8 h-8 text-primary" />
+              PocketFinance
+            </h1>
+            <ThemeToggle />
+          </div>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
             <div className="flex flex-col p-2 md:p-3 rounded-md bg-muted border border-border">
               <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Saldo</span>
