@@ -16,6 +16,14 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { useToast } from '@/hooks/use-toast';
 import {
   calculateBalance,
@@ -35,6 +43,12 @@ const Index = () => {
     description: string;
     onConfirm: () => void;
   }>({ open: false, title: '', description: '', onConfirm: () => {} });
+  const [showDescriptionDialog, setShowDescriptionDialog] = useState(false);
+  const [pendingTransaction, setPendingTransaction] = useState<{
+    type: TransactionType;
+    value: number;
+    sign: string;
+  } | null>(null);
   
   const { transactions, addTransaction, deleteTransaction, clearAllData, importData, exportData } = useFinanceData();
   const { toast } = useToast();
@@ -124,7 +138,18 @@ const Index = () => {
 
     const description = descriptionRaw.trim();
     if (!description) {
-      addBotMessage('❌ Por favor, adicione uma descrição. Ex: +100 salário');
+      // Abre o dialog para escolher descrição
+      let type: TransactionType;
+      if (sign === '=') {
+        type = 'investimento';
+      } else if (sign === '==') {
+        type = 'saque_investimento';
+      } else {
+        type = sign === '+' ? 'entrada' : 'saida';
+      }
+      
+      setPendingTransaction({ type, value, sign });
+      setShowDescriptionDialog(true);
       return;
     }
 
@@ -137,7 +162,13 @@ const Index = () => {
       type = sign === '+' ? 'entrada' : 'saida';
     }
 
+    completeTransaction(type, value, description);
+  };
+
+  const completeTransaction = (type: TransactionType, value: number, description: string) => {
     const category = detectCategory(description);
+    
+    // Adiciona a transação primeiro
     addTransaction(type, value, description, category);
 
     const typeText = {
@@ -148,15 +179,27 @@ const Index = () => {
     }[type];
 
     const signDisplay = type === 'entrada' || type === 'saque_investimento' ? '+' : '-';
-    const balance = calculateBalance(transactions);
-    const invested = calculateTotalInvested(transactions);
+    
+    // Calcula o novo saldo APÓS adicionar a transação
+    // Criamos um array temporário com a nova transação para calcular corretamente
+    const newTransaction = {
+      id: Date.now().toString(),
+      type,
+      value,
+      description,
+      category,
+      date: new Date().toISOString()
+    };
+    const updatedTransactions = [...transactions, newTransaction];
+    const balance = calculateBalance(updatedTransactions);
+    const invested = calculateTotalInvested(updatedTransactions);
 
     addBotMessage(
       <div>
         <p>{typeText} adicionado!</p>
         <p className="font-bold mt-2">{signDisplay}{formatCurrency(value)} — {description} ({category})</p>
         <p className="mt-2">💰 Saldo: <strong>{formatCurrency(balance)}</strong></p>
-        {type === 'saque_investimento' && (
+        {(type === 'investimento' || type === 'saque_investimento') && (
           <p>💎 Investido: <strong>{formatCurrency(invested)}</strong></p>
         )}
       </div>
@@ -436,6 +479,104 @@ const Index = () => {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <Dialog open={showDescriptionDialog} onOpenChange={setShowDescriptionDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Adicionar descrição</DialogTitle>
+            <DialogDescription>
+              Escolha uma categoria ou escreva uma descrição personalizada
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-3 py-4">
+            <Button
+              variant="outline"
+              onClick={() => {
+                if (pendingTransaction) {
+                  completeTransaction(pendingTransaction.type, pendingTransaction.value, 'Mercado');
+                  setShowDescriptionDialog(false);
+                  setPendingTransaction(null);
+                }
+              }}
+            >
+              🛒 Mercado
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => {
+                if (pendingTransaction) {
+                  completeTransaction(pendingTransaction.type, pendingTransaction.value, 'Transporte');
+                  setShowDescriptionDialog(false);
+                  setPendingTransaction(null);
+                }
+              }}
+            >
+              🚗 Transporte
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => {
+                if (pendingTransaction) {
+                  completeTransaction(pendingTransaction.type, pendingTransaction.value, 'Alimentação');
+                  setShowDescriptionDialog(false);
+                  setPendingTransaction(null);
+                }
+              }}
+            >
+              🍔 Alimentação
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => {
+                if (pendingTransaction) {
+                  completeTransaction(pendingTransaction.type, pendingTransaction.value, 'Lazer');
+                  setShowDescriptionDialog(false);
+                  setPendingTransaction(null);
+                }
+              }}
+            >
+              🎮 Lazer
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => {
+                if (pendingTransaction) {
+                  completeTransaction(pendingTransaction.type, pendingTransaction.value, 'Salário');
+                  setShowDescriptionDialog(false);
+                  setPendingTransaction(null);
+                }
+              }}
+            >
+              💰 Salário
+            </Button>
+            <div className="flex gap-2 pt-2 border-t">
+              <Input
+                placeholder="Ou escreva uma descrição..."
+                autoFocus
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && e.currentTarget.value.trim() && pendingTransaction) {
+                    completeTransaction(
+                      pendingTransaction.type,
+                      pendingTransaction.value,
+                      e.currentTarget.value.trim()
+                    );
+                    setShowDescriptionDialog(false);
+                    setPendingTransaction(null);
+                  }
+                }}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => {
+              setShowDescriptionDialog(false);
+              setPendingTransaction(null);
+            }}>
+              Cancelar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
