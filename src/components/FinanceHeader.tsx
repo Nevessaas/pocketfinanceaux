@@ -31,19 +31,19 @@ export const FinanceHeader = ({ transactions }: FinanceHeaderProps) => {
             <ThemeToggle />
           </div>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-            <div className="flex flex-col p-2 md:p-3 rounded-md bg-muted border border-border">
+            <div className="flex flex-col p-2 md:p-3 rounded-md bg-muted/70 backdrop-blur-md border border-border/30 shadow-sm">
               <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Saldo</span>
               <span className="text-base md:text-lg font-bold mt-1 text-primary">{formatCurrency(balance)}</span>
             </div>
-            <div className="flex flex-col p-2 md:p-3 rounded-md bg-muted border border-border">
+            <div className="flex flex-col p-2 md:p-3 rounded-md bg-muted/70 backdrop-blur-md border border-border/30 shadow-sm">
               <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Entradas</span>
               <span className="text-base md:text-lg font-bold mt-1 text-green-600">{formatCurrency(income)}</span>
             </div>
-            <div className="flex flex-col p-2 md:p-3 rounded-md bg-muted border border-border">
+            <div className="flex flex-col p-2 md:p-3 rounded-md bg-muted/70 backdrop-blur-md border border-border/30 shadow-sm">
               <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Saídas</span>
               <span className="text-base md:text-lg font-bold mt-1 text-red-600">{formatCurrency(expenses)}</span>
             </div>
-            <div className="flex flex-col p-2 md:p-3 rounded-md bg-muted border border-border">
+            <div className="flex flex-col p-2 md:p-3 rounded-md bg-muted/70 backdrop-blur-md border border-border/30 shadow-sm">
               <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Investido</span>
               <span className="text-base md:text-lg font-bold mt-1 text-purple-600">{formatCurrency(invested)}</span>
             </div>
