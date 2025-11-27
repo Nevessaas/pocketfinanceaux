@@ -49,6 +49,7 @@ const Index = () => {
     value: number;
     sign: string;
   } | null>(null);
+  const [customDescription, setCustomDescription] = useState('');
   
   const { transactions, addTransaction, deleteTransaction, clearAllData, importData, exportData } = useFinanceData();
   const { toast } = useToast();
@@ -403,9 +404,10 @@ const Index = () => {
   };
 
   const handleSendMessage = () => {
-    if (!input.trim()) return;
-    addUserMessage(input);
-    processCommand(input);
+    const trimmedInput = input.trim();
+    if (!trimmedInput) return;
+    addUserMessage(trimmedInput);
+    processCommand(trimmedInput);
     setInput('');
   };
 
@@ -553,6 +555,8 @@ const Index = () => {
               <Input
                 placeholder="Ou escreva uma descrição..."
                 autoFocus
+                value={customDescription}
+                onChange={(e) => setCustomDescription(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && e.currentTarget.value.trim() && pendingTransaction) {
                     completeTransaction(
@@ -562,6 +566,7 @@ const Index = () => {
                     );
                     setShowDescriptionDialog(false);
                     setPendingTransaction(null);
+                    setCustomDescription('');
                   }
                 }}
               />
@@ -571,8 +576,26 @@ const Index = () => {
             <Button variant="outline" onClick={() => {
               setShowDescriptionDialog(false);
               setPendingTransaction(null);
+              setCustomDescription('');
             }}>
               Cancelar
+            </Button>
+            <Button 
+              onClick={() => {
+                if (customDescription.trim() && pendingTransaction) {
+                  completeTransaction(
+                    pendingTransaction.type,
+                    pendingTransaction.value,
+                    customDescription.trim()
+                  );
+                  setShowDescriptionDialog(false);
+                  setPendingTransaction(null);
+                  setCustomDescription('');
+                }
+              }}
+              disabled={!customDescription.trim()}
+            >
+              Confirmar
             </Button>
           </DialogFooter>
         </DialogContent>
