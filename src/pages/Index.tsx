@@ -572,12 +572,16 @@ const Index = () => {
               />
             </div>
           </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => {
-              setShowDescriptionDialog(false);
-              setPendingTransaction(null);
-              setCustomDescription('');
-            }}>
+          <DialogFooter className="flex-row gap-2">
+            <Button 
+              variant="outline" 
+              onClick={() => {
+                setShowDescriptionDialog(false);
+                setPendingTransaction(null);
+                setCustomDescription('');
+              }}
+              className="flex-1"
+            >
               Cancelar
             </Button>
             <Button 
@@ -594,6 +598,7 @@ const Index = () => {
                 }
               }}
               disabled={!customDescription.trim()}
+              className="flex-1"
             >
               Confirmar
             </Button>
