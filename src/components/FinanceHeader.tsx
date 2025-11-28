@@ -31,19 +31,19 @@ export const FinanceHeader = ({ transactions }: FinanceHeaderProps) => {
             <ThemeToggle />
           </div>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-            <div className="flex flex-col p-2 md:p-3 rounded-md bg-muted/50 backdrop-blur-lg border border-border/20 shadow-lg">
+            <div className="flex flex-col p-2 md:p-3 rounded-xl bg-white/40 dark:bg-white/10 backdrop-blur-xl border border-white/50 dark:border-white/20 shadow-lg">
               <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Saldo</span>
               <span className="text-base md:text-lg font-bold mt-1 text-primary">{formatCurrency(balance)}</span>
             </div>
-            <div className="flex flex-col p-2 md:p-3 rounded-md bg-muted/50 backdrop-blur-lg border border-border/20 shadow-lg">
+            <div className="flex flex-col p-2 md:p-3 rounded-xl bg-white/40 dark:bg-white/10 backdrop-blur-xl border border-white/50 dark:border-white/20 shadow-lg">
               <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Entradas</span>
               <span className="text-base md:text-lg font-bold mt-1 text-green-600">{formatCurrency(income)}</span>
             </div>
-            <div className="flex flex-col p-2 md:p-3 rounded-md bg-muted/50 backdrop-blur-lg border border-border/20 shadow-lg">
+            <div className="flex flex-col p-2 md:p-3 rounded-xl bg-white/40 dark:bg-white/10 backdrop-blur-xl border border-white/50 dark:border-white/20 shadow-lg">
               <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Saídas</span>
               <span className="text-base md:text-lg font-bold mt-1 text-red-600">{formatCurrency(expenses)}</span>
             </div>
-            <div className="flex flex-col p-2 md:p-3 rounded-md bg-muted/50 backdrop-blur-lg border border-border/20 shadow-lg">
+            <div className="flex flex-col p-2 md:p-3 rounded-xl bg-white/40 dark:bg-white/10 backdrop-blur-xl border border-white/50 dark:border-white/20 shadow-lg">
               <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Investido</span>
               <span className="text-base md:text-lg font-bold mt-1 text-purple-600">{formatCurrency(invested)}</span>
             </div>
