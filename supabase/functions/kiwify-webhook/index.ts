@@ -43,7 +43,8 @@ serve(async (req) => {
         console.log(`✅ Nova venda aprovada!`);
         console.log(`Cliente: ${customer?.full_name} (${customer?.email})`);
         console.log(`Produto: ${product?.product_name}`);
-        console.log(`Valor: R$ ${(payload.order_value / 100).toFixed(2)}`);
+        const orderValue = payload.Commissions?.charge_amount || payload.order_value || 0;
+        console.log(`Valor: R$ ${(orderValue / 100).toFixed(2)}`);
         break;
 
       case 'subscription_created':
