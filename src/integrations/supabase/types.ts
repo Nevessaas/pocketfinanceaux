@@ -14,7 +14,48 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      subscriptions: {
+        Row: {
+          amount: number | null
+          created_at: string
+          customer_name: string | null
+          email: string
+          expires_at: string | null
+          id: string
+          kiwify_order_id: string | null
+          payment_method: string | null
+          product_name: string | null
+          status: Database["public"]["Enums"]["subscription_status"]
+          updated_at: string
+        }
+        Insert: {
+          amount?: number | null
+          created_at?: string
+          customer_name?: string | null
+          email: string
+          expires_at?: string | null
+          id?: string
+          kiwify_order_id?: string | null
+          payment_method?: string | null
+          product_name?: string | null
+          status?: Database["public"]["Enums"]["subscription_status"]
+          updated_at?: string
+        }
+        Update: {
+          amount?: number | null
+          created_at?: string
+          customer_name?: string | null
+          email?: string
+          expires_at?: string | null
+          id?: string
+          kiwify_order_id?: string | null
+          payment_method?: string | null
+          product_name?: string | null
+          status?: Database["public"]["Enums"]["subscription_status"]
+          updated_at?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
@@ -23,7 +64,7 @@ export type Database = {
       [_ in never]: never
     }
     Enums: {
-      [_ in never]: never
+      subscription_status: "active" | "canceled" | "expired" | "pending"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -150,6 +191,8 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      subscription_status: ["active", "canceled", "expired", "pending"],
+    },
   },
 } as const

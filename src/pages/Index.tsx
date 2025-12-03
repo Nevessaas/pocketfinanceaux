@@ -1,11 +1,15 @@
 import { useState, useRef, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useFinanceData, TransactionType } from '@/hooks/useFinanceData';
+import { useAuth } from '@/hooks/useAuth';
+import { useSubscription } from '@/hooks/useSubscription';
 import { FinanceHeader } from '@/components/FinanceHeader';
 import { ChatMessage } from '@/components/ChatMessage';
 import { TransactionItem } from '@/components/TransactionItem';
+import { NoSubscription } from '@/components/NoSubscription';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Send } from 'lucide-react';
+import { Send, Loader2 } from 'lucide-react';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -51,10 +55,23 @@ const Index = () => {
   } | null>(null);
   const [customDescription, setCustomDescription] = useState('');
   
+  const navigate = useNavigate();
+  const { user, loading: authLoading, signOut } = useAuth();
+  const { hasAccess, loading: subLoading } = useSubscription(user?.email ?? undefined);
+  
   const { transactions, addTransaction, deleteTransaction, clearAllData, importData, exportData } = useFinanceData();
   const { toast } = useToast();
   const chatEndRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Redirect to auth if not logged in
+  useEffect(() => {
+    if (!authLoading && !user) {
+      navigate('/auth');
+    }
+  }, [user, authLoading, navigate]);
+
+  const isLoading = authLoading || subLoading;
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -416,6 +433,18 @@ const Index = () => {
       handleSendMessage();
     }
   };
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  if (!hasAccess) {
+    return <NoSubscription onSignOut={signOut} />;
+  }
 
   return (
     <div className="flex flex-col h-screen max-w-3xl mx-auto bg-background shadow-lg">
