@@ -74,6 +74,28 @@ serve(async (req) => {
           console.error('Erro ao salvar assinatura:', error);
         } else {
           console.log('✅ Assinatura salva no banco');
+          
+          // Send welcome email
+          try {
+            const emailResponse = await fetch(
+              `${supabaseUrl}/functions/v1/send-welcome-email`,
+              {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  'Authorization': `Bearer ${supabaseServiceKey}`,
+                },
+                body: JSON.stringify({
+                  email: customer?.email,
+                  customerName: customer?.full_name,
+                }),
+              }
+            );
+            const emailResult = await emailResponse.json();
+            console.log('📧 Email de boas-vindas:', emailResult.success ? 'Enviado!' : emailResult.error);
+          } catch (emailError) {
+            console.error('Erro ao enviar email:', emailError);
+          }
         }
         break;
       }
