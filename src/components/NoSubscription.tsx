@@ -25,7 +25,7 @@ export function NoSubscription({ onSignOut }: NoSubscriptionProps) {
           </p>
           
           <Button asChild className="w-full">
-            <a href="https://pay.kiwify.com.br/RbbdUMb" target="_blank" rel="noopener noreferrer">
+            <a href="https://pay.kiwify.com.br/UIqqlH4" target="_blank" rel="noopener noreferrer">
               Assinar agora
               <ExternalLink className="ml-2 h-4 w-4" />
             </a>
