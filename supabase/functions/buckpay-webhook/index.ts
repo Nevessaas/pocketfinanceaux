@@ -1,4 +1,4 @@
-// BuckPay Webhook Handler - Maximum Security
+// BuckPay Webhook Handler - Maximum Security with Idempotency
 // Handles payment events from BuckPay with full validation
 
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
@@ -19,6 +19,7 @@ import {
 
 // Event types supported by BuckPay
 type BuckPayEvent = 
+  | 'pix_gerado'
   | 'pagamento_aprovado'
   | 'pagamento_expirado'
   | 'pagamento_estornado'
@@ -35,10 +36,34 @@ interface BuckPayPayload {
   produto?: string;
   metodo_pagamento?: string;
   data?: string;
+  transacao_id?: string;
+}
+
+// In-memory idempotency cache (TTL: 24 hours)
+const processedEvents = new Map<string, { timestamp: number; result: string }>();
+const IDEMPOTENCY_TTL = 24 * 60 * 60 * 1000; // 24 hours
+
+// Clean old entries periodically
+function cleanIdempotencyCache() {
+  const now = Date.now();
+  for (const [key, value] of processedEvents.entries()) {
+    if (now - value.timestamp > IDEMPOTENCY_TTL) {
+      processedEvents.delete(key);
+    }
+  }
+}
+
+// Generate idempotency key from event
+function generateIdempotencyKey(evento: string, email: string, transacaoId?: string, codigoRef?: string): string {
+  const key = `${evento}:${email}:${transacaoId || codigoRef || Date.now()}`;
+  return key;
 }
 
 serve(async (req) => {
   const clientIP = getClientIP(req);
+  
+  // Clean old cache entries
+  cleanIdempotencyCache();
   
   // ============================================
   // Pre-flight CORS
@@ -64,8 +89,8 @@ serve(async (req) => {
     return safeErrorResponse(403, 'Access denied');
   }
 
-  // 3. Rate limiting
-  const rateLimit = checkRateLimit(clientIP);
+  // 3. Rate limiting (stricter for webhooks)
+  const rateLimit = checkRateLimit(`webhook:${clientIP}`);
   if (!rateLimit.allowed) {
     securityLog('WARN', 'Rate limit exceeded', { ip: clientIP });
     trackSuspiciousActivity(clientIP);
@@ -74,7 +99,7 @@ serve(async (req) => {
 
   try {
     // ============================================
-    // Signature Validation
+    // Signature Validation (Anti-Spoofing)
     // ============================================
     const signature = req.headers.get('x-buckpay-signature') || 
                       req.headers.get('x-webhook-signature') ||
@@ -145,6 +170,7 @@ serve(async (req) => {
         produto: sanitized.produto as string | undefined,
         metodo_pagamento: sanitized.metodo_pagamento as string | undefined,
         data: sanitized.data as string | undefined,
+        transacao_id: sanitized.transacao_id as string | undefined,
       };
     } catch (parseError) {
       securityLog('WARN', 'Invalid payload format', { ip: clientIP });
@@ -162,6 +188,25 @@ serve(async (req) => {
     }
 
     // ============================================
+    // Idempotency Check
+    // ============================================
+    const idempotencyKey = generateIdempotencyKey(
+      payload.evento, 
+      validEmail, 
+      payload.transacao_id, 
+      payload.codigo_referencia
+    );
+    
+    const existingEvent = processedEvents.get(idempotencyKey);
+    if (existingEvent) {
+      securityLog('INFO', 'Duplicate event detected, returning cached result', {
+        idempotencyKey,
+        originalTimestamp: existingEvent.timestamp,
+      });
+      return successResponse({ processed: true, cached: true });
+    }
+
+    // ============================================
     // Process Event
     // ============================================
     const supabase = createAdminClient();
@@ -174,6 +219,32 @@ serve(async (req) => {
     });
 
     switch (evento) {
+      case 'pix_gerado': {
+        // PIX generated - create pending subscription
+        const { error } = await supabase
+          .from('subscriptions')
+          .upsert({
+            email: validEmail,
+            customer_name: payload.nome || null,
+            status: 'pending',
+            amount: payload.valor || null,
+            kiwify_order_id: payload.codigo_referencia || payload.transacao_id || null,
+            product_name: payload.produto || 'PocketFinance',
+            payment_method: payload.metodo_pagamento || 'pix',
+            updated_at: new Date().toISOString(),
+          }, {
+            onConflict: 'email',
+          });
+
+        if (error) {
+          securityLog('ERROR', 'Database error on pix_gerado', { error: error.message });
+          return safeErrorResponse(500, 'Processing error');
+        }
+
+        securityLog('INFO', 'PIX generated, subscription pending', { email: validEmail.substring(0, 3) + '***' });
+        break;
+      }
+
       case 'pagamento_aprovado':
       case 'assinatura_ativa': {
         // Activate or create subscription
@@ -184,7 +255,7 @@ serve(async (req) => {
             customer_name: payload.nome || null,
             status: 'active',
             amount: payload.valor || null,
-            kiwify_order_id: payload.codigo_referencia || null, // Reusing field for BuckPay
+            kiwify_order_id: payload.codigo_referencia || payload.transacao_id || null,
             product_name: payload.produto || 'PocketFinance',
             payment_method: payload.metodo_pagamento || null,
             updated_at: new Date().toISOString(),
@@ -211,27 +282,43 @@ serve(async (req) => {
         break;
       }
 
-      case 'pagamento_expirado':
-      case 'pagamento_estornado':
-      case 'pagamento_cancelado':
-      case 'assinatura_cancelada': {
-        // Deactivate subscription
-        const newStatus = evento === 'pagamento_expirado' ? 'expired' : 'canceled';
-        
+      case 'pagamento_expirado': {
+        // Payment expired
         const { error } = await supabase
           .from('subscriptions')
           .update({
-            status: newStatus,
+            status: 'expired',
             updated_at: new Date().toISOString(),
           })
           .eq('email', validEmail);
 
         if (error) {
-          securityLog('ERROR', 'Database error on deactivation', { error: error.message });
+          securityLog('ERROR', 'Database error on expiration', { error: error.message });
           return safeErrorResponse(500, 'Processing error');
         }
 
-        securityLog('INFO', `Subscription ${newStatus}`, { email: validEmail.substring(0, 3) + '***' });
+        securityLog('INFO', 'Subscription expired', { email: validEmail.substring(0, 3) + '***' });
+        break;
+      }
+
+      case 'pagamento_estornado':
+      case 'pagamento_cancelado':
+      case 'assinatura_cancelada': {
+        // Deactivate subscription
+        const { error } = await supabase
+          .from('subscriptions')
+          .update({
+            status: 'canceled',
+            updated_at: new Date().toISOString(),
+          })
+          .eq('email', validEmail);
+
+        if (error) {
+          securityLog('ERROR', 'Database error on cancellation', { error: error.message });
+          return safeErrorResponse(500, 'Processing error');
+        }
+
+        securityLog('INFO', 'Subscription canceled', { email: validEmail.substring(0, 3) + '***' });
         break;
       }
 
@@ -240,6 +327,12 @@ serve(async (req) => {
         // Don't fail on unknown events - might be new webhook types
         break;
     }
+
+    // Store in idempotency cache
+    processedEvents.set(idempotencyKey, {
+      timestamp: Date.now(),
+      result: 'success',
+    });
 
     return successResponse({ processed: true });
 
