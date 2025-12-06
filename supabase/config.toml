@@ -5,6 +5,3 @@ verify_jwt = false
 
 [functions.verify-access]
 verify_jwt = false
-
-[functions.kiwify-webhook]
-verify_jwt = false
