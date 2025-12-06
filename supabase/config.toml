@@ -1,7 +1,12 @@
 project_id = "xzdfjqvywmhsdqtuiqrg"
 
+[functions.send-welcome-email]
+
 [functions.buckpay-webhook]
 verify_jwt = false
 
 [functions.verify-access]
+verify_jwt = false
+
+[functions.check-password-security]
 verify_jwt = false

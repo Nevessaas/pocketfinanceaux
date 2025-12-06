@@ -6,6 +6,8 @@ interface NoSubscriptionProps {
   onSignOut: () => void;
 }
 
+const BUCKPAY_SUBSCRIPTION_URL = 'https://www.seguropagamentos.com.br/pocket-finance';
+
 export function NoSubscription({ onSignOut }: NoSubscriptionProps) {
   return (
     <div className="min-h-screen flex items-center justify-center bg-background p-4">
@@ -25,7 +27,7 @@ export function NoSubscription({ onSignOut }: NoSubscriptionProps) {
           </p>
           
           <Button asChild className="w-full">
-            <a href="https://pay.kiwify.com.br/UIqqlH4" target="_blank" rel="noopener noreferrer">
+            <a href={BUCKPAY_SUBSCRIPTION_URL} target="_blank" rel="noopener noreferrer">
               Assinar agora
               <ExternalLink className="ml-2 h-4 w-4" />
             </a>
