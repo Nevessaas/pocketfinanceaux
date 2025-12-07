@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useFinanceData, TransactionType } from '@/hooks/useFinanceData';
+import { useCategories } from '@/hooks/useCategories';
 import { useAuth } from '@/hooks/useAuth';
 import { useSubscription } from '@/hooks/useSubscription';
 import { FinanceHeader } from '@/components/FinanceHeader';
@@ -60,6 +61,7 @@ const Index = () => {
   const { hasAccess, loading: subLoading } = useSubscription(user?.email ?? undefined);
   
   const { transactions, addTransaction, deleteTransaction, clearAllData, importData, exportData } = useFinanceData();
+  const { categories, addCategory, categoryExists } = useCategories();
   const { toast } = useToast();
   const chatEndRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -88,6 +90,13 @@ const Index = () => {
   const processCommand = (input: string) => {
     const inputLower = input.toLowerCase();
 
+    // Check for category creation command !cc
+    if (inputLower.startsWith('!cc ')) {
+      const categoryName = input.slice(4).trim();
+      handleCreateCategory(categoryName);
+      return;
+    }
+
     if (inputLower === 'saldo') {
       showBalance();
     } else if (inputLower === 'ultimos' || inputLower === 'últimos') {
@@ -106,9 +115,73 @@ const Index = () => {
       confirmClear();
     } else if (inputLower === 'ajuda' || inputLower === 'help' || inputLower === '!c') {
       showHelp();
+    } else if (inputLower === 'categorias') {
+      showCategories();
     } else {
       processTransactionInput(input);
     }
+  };
+
+  const handleCreateCategory = (name: string) => {
+    const result = addCategory(name);
+    if (result.success) {
+      addBotMessage(
+        <div>
+          <p>✅ Categoria <strong>"{name}"</strong> criada com sucesso!</p>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Agora você pode usar essa categoria ao registrar transações adicionando "{name}" no final.
+          </p>
+        </div>
+      );
+    } else {
+      addBotMessage(`❌ ${result.error}`);
+    }
+  };
+
+  const showCategories = () => {
+    if (categories.length === 0) {
+      addBotMessage(
+        <div>
+          <p>📁 <strong>Nenhuma categoria criada ainda.</strong></p>
+          <p className="mt-2">Use <strong>!cc nome</strong> para criar uma categoria.</p>
+        </div>
+      );
+      return;
+    }
+
+    addBotMessage(
+      <div>
+        <p className="font-bold mb-2">📁 Suas Categorias</p>
+        <ul className="list-disc ml-4">
+          {categories.map(cat => (
+            <li key={cat.id}>{cat.name}</li>
+          ))}
+        </ul>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Use o nome da categoria no final da transação para atribuí-la.
+        </p>
+      </div>
+    );
+  };
+
+  const extractUserCategory = (description: string): { cleanDescription: string; userCategory?: string } => {
+    const words = description.trim().split(/\s+/);
+    if (words.length < 1) {
+      return { cleanDescription: description };
+    }
+
+    const lastWord = words[words.length - 1];
+    
+    // Check if last word is a user-created category
+    if (categoryExists(lastWord)) {
+      const cleanDescription = words.slice(0, -1).join(' ').trim() || lastWord;
+      return {
+        cleanDescription: words.length > 1 ? cleanDescription : lastWord,
+        userCategory: lastWord
+      };
+    }
+
+    return { cleanDescription: description };
   };
 
   const processTransactionInput = (input: string) => {
@@ -133,6 +206,7 @@ const Index = () => {
             <li><strong>-valor descrição</strong> (saída)</li>
             <li><strong>=valor descrição</strong> (investimento)</li>
             <li><strong>==valor descrição</strong> (saque investimento)</li>
+            <li><strong>!cc nome</strong> (criar categoria)</li>
             <li><strong>!c</strong> (ver comandos)</li>
           </ul>
         </div>
@@ -184,10 +258,20 @@ const Index = () => {
   };
 
   const completeTransaction = (type: TransactionType, value: number, description: string) => {
-    const category = detectCategory(description);
+    // Extract user category from description (only for + and - transactions)
+    let userCategory: string | undefined;
+    let finalDescription = description;
+
+    if (type === 'entrada' || type === 'saida') {
+      const extracted = extractUserCategory(description);
+      finalDescription = extracted.cleanDescription;
+      userCategory = extracted.userCategory;
+    }
+
+    const category = detectCategory(finalDescription);
     
-    // Adiciona a transação primeiro
-    addTransaction(type, value, description, category);
+    // Adiciona a transação
+    addTransaction(type, value, finalDescription, category, userCategory);
 
     const typeText = {
       entrada: '✅ Entrada',
@@ -199,13 +283,13 @@ const Index = () => {
     const signDisplay = type === 'entrada' || type === 'saque_investimento' ? '+' : '-';
     
     // Calcula o novo saldo APÓS adicionar a transação
-    // Criamos um array temporário com a nova transação para calcular corretamente
     const newTransaction = {
       id: Date.now().toString(),
       type,
       value,
-      description,
+      description: finalDescription,
       category,
+      userCategory,
       date: new Date().toISOString()
     };
     const updatedTransactions = [...transactions, newTransaction];
@@ -215,7 +299,10 @@ const Index = () => {
     addBotMessage(
       <div>
         <p>{typeText} adicionado!</p>
-        <p className="font-bold mt-2">{signDisplay}{formatCurrency(value)} — {description} ({category})</p>
+        <p className="font-bold mt-2">
+          {signDisplay}{formatCurrency(value)} — {finalDescription} ({category})
+          {userCategory && <span className="text-purple-600"> [{userCategory}]</span>}
+        </p>
         <p className="mt-2">💰 Saldo: <strong>{formatCurrency(balance)}</strong></p>
         {(type === 'investimento' || type === 'saque_investimento') && (
           <p>💎 Investido: <strong>{formatCurrency(invested)}</strong></p>
@@ -330,6 +417,14 @@ const Index = () => {
               <li>-80 uber → adiciona saída</li>
               <li>=150 poupança → adiciona investimento</li>
               <li>==200 resgate → saca investimento</li>
+            </ul>
+          </div>
+          <div>
+            <p className="font-semibold">Categorias:</p>
+            <ul className="list-disc ml-4 text-sm">
+              <li>!cc nome → cria categoria</li>
+              <li>categorias → lista categorias</li>
+              <li>-300 manutenção carro → atribui à categoria "carro"</li>
             </ul>
           </div>
           <div>
@@ -448,7 +543,7 @@ const Index = () => {
 
   return (
     <div className="flex flex-col h-screen max-w-3xl mx-auto bg-background shadow-lg">
-      <FinanceHeader transactions={transactions} />
+      <FinanceHeader transactions={transactions} categories={categories} />
 
       <main className="flex-1 overflow-y-auto p-6 bg-muted">
         <div className="flex flex-col gap-4">
@@ -461,6 +556,7 @@ const Index = () => {
                 <li><strong>-80 uber</strong> (saída)</li>
                 <li><strong>=150 poupança</strong> (investimento)</li>
                 <li><strong>==200 resgate</strong> (saque investimento)</li>
+                <li><strong>!cc carro</strong> (criar categoria)</li>
                 <li><strong>!c</strong> (ver todos os comandos)</li>
               </ul>
               <p className="mt-2">Pode começar.</p>
@@ -481,7 +577,7 @@ const Index = () => {
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyPress={handleKeyPress}
-            placeholder="Ex.: +300 salário, -45 mercado, =100 poupança, ==50 saque, !c"
+            placeholder="Ex.: +300 salário, -45 mercado carro, !cc nome, !c"
             className="flex-1"
           />
           <Button onClick={handleSendMessage} size="icon">
