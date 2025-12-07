@@ -1,4 +1,5 @@
 import { Transaction } from '@/hooks/useFinanceData';
+import { UserCategory } from '@/hooks/useCategories';
 import { 
   calculateBalance, 
   calculateTotalIncome, 
@@ -8,12 +9,14 @@ import {
 } from '@/lib/financeUtils';
 import { Layers } from 'lucide-react';
 import { ThemeToggle } from './ThemeToggle';
+import { CategoryTabs } from './CategoryTabs';
 
 interface FinanceHeaderProps {
   transactions: Transaction[];
+  categories: UserCategory[];
 }
 
-export const FinanceHeader = ({ transactions }: FinanceHeaderProps) => {
+export const FinanceHeader = ({ transactions, categories }: FinanceHeaderProps) => {
   const balance = calculateBalance(transactions);
   const income = calculateTotalIncome(transactions);
   const expenses = calculateTotalExpenses(transactions);
@@ -48,6 +51,9 @@ export const FinanceHeader = ({ transactions }: FinanceHeaderProps) => {
               <span className="text-base md:text-lg font-bold mt-1 text-purple-600">{formatCurrency(invested)}</span>
             </div>
           </div>
+          
+          {/* Category tabs with horizontal scroll */}
+          <CategoryTabs categories={categories} transactions={transactions} />
         </div>
       </div>
     </header>

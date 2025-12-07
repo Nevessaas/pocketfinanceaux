@@ -11,6 +11,7 @@ export interface Transaction {
   value: number;
   description: string;
   category: string;
+  userCategory?: string; // User-created category
   date: string;
 }
 
@@ -54,7 +55,8 @@ export const useFinanceData = () => {
     type: TransactionType,
     value: number,
     description: string,
-    category: string
+    category: string,
+    userCategory?: string
   ) => {
     const transaction: Transaction = {
       id: generateId(),
@@ -62,6 +64,7 @@ export const useFinanceData = () => {
       value,
       description,
       category,
+      userCategory,
       date: new Date().toISOString()
     };
     setTransactions(prev => [...prev, transaction]);
@@ -133,7 +136,8 @@ function validateTransaction(transaction: any): transaction is Transaction {
     !isNaN(transaction.value) &&
     typeof transaction.description === 'string' &&
     typeof transaction.category === 'string' &&
-    typeof transaction.date === 'string'
+    typeof transaction.date === 'string' &&
+    (transaction.userCategory === undefined || typeof transaction.userCategory === 'string')
   );
 }
 
