@@ -537,7 +537,11 @@ const Index = () => {
     );
   }
 
-  if (!hasAccess) {
+  // TEMPORARY: Bypass subscription check for test account
+  const TEST_EMAIL = 'guilhermegpn.neves@gmail.com';
+  const isTestAccount = user?.email === TEST_EMAIL;
+  
+  if (!hasAccess && !isTestAccount) {
     return <NoSubscription onSignOut={signOut} />;
   }
 
