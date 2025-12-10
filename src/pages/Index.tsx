@@ -170,15 +170,14 @@ const Index = () => {
       return { cleanDescription: description };
     }
 
-    const lastWord = words[words.length - 1];
-    
-    // Check if last word is a user-created category
-    if (categoryExists(lastWord)) {
-      const cleanDescription = words.slice(0, -1).join(' ').trim() || lastWord;
-      return {
-        cleanDescription: words.length > 1 ? cleanDescription : lastWord,
-        userCategory: lastWord
-      };
+    // Search for any word that matches a category (case-insensitive)
+    for (const word of words) {
+      if (categoryExists(word)) {
+        return {
+          cleanDescription: description,
+          userCategory: word
+        };
+      }
     }
 
     return { cleanDescription: description };
