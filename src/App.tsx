@@ -8,7 +8,22 @@ import Index from "./pages/Index";
 import Auth from "./pages/Auth";
 import NotFound from "./pages/NotFound";
 
-const queryClient = new QueryClient();
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      // Enable offline-first behavior
+      networkMode: 'offlineFirst',
+      staleTime: 1000 * 60 * 5, // 5 minutes
+      gcTime: 1000 * 60 * 60 * 24, // 24 hours
+      retry: 1,
+      refetchOnWindowFocus: false,
+    },
+    mutations: {
+      networkMode: 'offlineFirst',
+      retry: 1,
+    }
+  }
+});
 
 const App = () => (
   <QueryClientProvider client={queryClient}>

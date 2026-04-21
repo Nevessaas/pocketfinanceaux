@@ -57,7 +57,7 @@ const Index = () => {
   const [customDescription, setCustomDescription] = useState('');
   
   const navigate = useNavigate();
-  const { user, loading: authLoading, signOut } = useAuth();
+  const { user, loading: authLoading, signOut, isOnline } = useAuth();
   const { hasAccess, loading: subLoading } = useSubscription(user?.email ?? undefined);
   
   const { transactions, addTransaction, deleteTransaction, clearAllData, importData, exportData } = useFinanceData();
@@ -66,12 +66,9 @@ const Index = () => {
   const chatEndRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Redirect to auth if not logged in
-  useEffect(() => {
-    if (!authLoading && !user) {
-      navigate('/auth');
-    }
-  }, [user, authLoading, navigate]);
+  // NO LONGER REDIRECT - Allow offline usage without login
+  // Users can use the app freely offline with localStorage
+  // Login is optional for premium features (sync, backup to cloud, etc)
 
   const isLoading = authLoading || subLoading;
 
