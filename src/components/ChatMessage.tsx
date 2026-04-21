@@ -12,10 +12,10 @@ export const ChatMessage = ({ isUser = false, children }: ChatMessageProps) => {
       isUser ? "justify-end" : "justify-start"
     )}>
       <div className={cn(
-        "max-w-[85%] p-4 rounded-lg leading-relaxed",
-        isUser 
-          ? "bg-primary text-primary-foreground shadow-md" 
-          : "bg-card text-card-foreground border border-border shadow-sm"
+        "max-w-[85%] px-4 py-3 leading-relaxed text-sm",
+        isUser
+          ? "bg-blue-500/15 border border-blue-500/30 text-foreground rounded-2xl rounded-br-md"
+          : "bg-primary/10 border border-primary/25 text-foreground rounded-2xl rounded-bl-md"
       )}>
         {children}
       </div>
